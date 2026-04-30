@@ -1,0 +1,159 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────
+// 👤 USER — Core identity
+// ─────────────────────────────────────────────
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile   Profile?
+  sessions  StudySession[]
+  subjects  Subject[]
+  goals     Goal[]
+  streak    Streak?
+  dailyLogs DailyLog[]
+  reminders Reminder[]
+}
+
+// ─────────────────────────────────────────────
+// 🧑 PROFILE — User preferences & settings
+// ─────────────────────────────────────────────
+model Profile {
+  id           String  @id @default(cuid())
+  userId       String  @unique
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  dailyGoalMin Int     @default(120) // default 2 hours
+  weeklyGoalMin Int    @default(600) // default 10 hours
+  timezone     String  @default("UTC")
+  avatar       String?
+}
+
+// ─────────────────────────────────────────────
+// ⏱️ STUDY SESSION — The core tracking unit
+//    status: "active" | "paused" | "completed"
+// ─────────────────────────────────────────────
+model StudySession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  subjectId String?
+  subject   Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  status    String   @default("active") // active | paused | completed
+  startTime DateTime @default(now())
+  endTime   DateTime?
+  duration  Int?     // calculated in minutes on completion
+
+  note      String?  // optional session note
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, startTime])
+  @@index([userId, status])
+}
+
+// ─────────────────────────────────────────────
+// 📚 SUBJECT — Categories like Math, Coding, etc.
+// ─────────────────────────────────────────────
+model Subject {
+  id       String @id @default(cuid())
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name     String
+  color    String @default("#10b981") // emerald-500 default
+  icon     String @default("book")   // for frontend icon mapping
+
+  sessions StudySession[]
+  goals    Goal[]
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, name]) // prevent duplicate subject names per user
+}
+
+// ─────────────────────────────────────────────
+// 🎯 GOAL — Daily or weekly targets
+//    type: "daily" | "weekly"
+// ─────────────────────────────────────────────
+model Goal {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type        String   // daily | weekly
+  targetMin   Int      // e.g. 120 minutes
+  achievedMin Int      @default(0)
+  isCompleted Boolean  @default(false)
+
+  subjectId   String?
+  subject     Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  date        DateTime // the day/week this goal belongs to
+  createdAt   DateTime @default(now())
+
+  @@index([userId, date])
+  @@index([userId, type, date])
+}
+
+// ─────────────────────────────────────────────
+// 🔥 STREAK — Motivation engine (one per user)
+// ─────────────────────────────────────────────
+model Streak {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  currentStreak Int     @default(0)
+  longestStreak Int     @default(0)
+  lastActiveDate DateTime? // last date user logged study time
+
+  updatedAt    DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────
+// 📊 DAILY LOG — Pre-aggregated daily stats
+//    Powering dashboard overview & heatmaps
+// ─────────────────────────────────────────────
+model DailyLog {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  date         DateTime @db.Date // just the date, no time
+  totalMin     Int      @default(0)
+  sessionCount Int      @default(0)
+  goalMet      Boolean  @default(false)
+
+  @@unique([userId, date]) // one log per user per day
+  @@index([userId, date])
+}
+
+// ─────────────────────────────────────────────
+// 🔔 REMINDER — Scheduled nudges
+// ─────────────────────────────────────────────
+model Reminder {
+  id       String   @id @default(cuid())
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  message  String
+  time     DateTime
+  isActive Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+}
