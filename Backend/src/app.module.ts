@@ -14,11 +14,11 @@ import { GoalsModule } from './goals/goals.module';
   imports: [
     TypeOrmModule.forRoot({
       type: 'postgres',
-      host: 'localhost',
-      port: 5432,
-      username: 'postgres',
-      password: 'yousaf',
-      database: 'study-app',
+      host: process.env.DB_HOST || 'localhost',
+      port: parseInt(process.env.DB_PORT || '5432', 10),
+      username: process.env.DB_USERNAME || 'postgres',
+      password: process.env.DB_PASSWORD || 'yousaf',
+      database: process.env.DB_NAME || 'study-app',
       autoLoadEntities: true,
       synchronize: true, // dev only
     }),

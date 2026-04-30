@@ -6,17 +6,18 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install
 
-# Copy everything else
+# Copy source code (excluding .env and node_modules via .dockerignore)
 COPY . .
+
+# Generate Prisma client
+RUN npx prisma generate
 
 # Build the project
 RUN npm run build
 
-# Crucial: This environment variable tells Nest to be visible to the network
+# Environment variables - these should be set by your hosting platform
 ENV PORT=3000
 
 EXPOSE 3000
 
-# Use the npm script you just verified
-# ... (rest of your Dockerfile)
 CMD ["npm", "run", "start:prod"]
