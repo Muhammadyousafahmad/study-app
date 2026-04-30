@@ -18,4 +18,5 @@ ENV PORT=3000
 EXPOSE 3000
 
 # Use the npm script you just verified
+# ... (rest of your Dockerfile)
 CMD ["npm", "run", "start:prod"]
