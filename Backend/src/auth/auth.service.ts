@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -16,13 +16,20 @@ export class AuthService {
     async register(name: string, email: string, password: string) {
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        return this.prisma.user.create({
-            data: {
-                name,
-                email,
-                password: hashedPassword,
-            },
-        });
+        try {
+            return await this.prisma.user.create({
+                data: {
+                    name,
+                    email,
+                    password: hashedPassword,
+                },
+            });
+        } catch (error) {
+            if (error?.code === 'P2002') {
+                throw new ConflictException('An account with this email already exists');
+            }
+            throw error;
+        }
     }
 
     async login(email: string, password: string) {
